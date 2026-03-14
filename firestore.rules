@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: profiles
+    // Document ID: main-profile
+    // Fields:
+    //   - name: string (required)
+    //   - title: string
+    //   - bio: string
+    //   - profileImageUrl: string (required)
+    //   - socialLinks: list of maps
+    //   - updates: list of maps
+    //   - updatedAt: string (ISO 8601)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (
+          request.auth.token.email == "dwkang888@gmail.com" ||
+          request.auth.uid == "28zRNZJOo0ZR444IBs7Y8qTxD333"
+        );
+    }
+
+    function isValidProfile(data) {
+      // 필수 필드 존재 여부만 확인하고 크기 제한은 Firestore 기본 한도(1MB)에 맡깁니다.
+      return data.keys().hasAll(['name', 'profileImageUrl']) &&
+             data.name is string &&
+             data.profileImageUrl is string;
+    }
+
+    match /profiles/main-profile {
+      allow read: if true; // Publicly readable
+      allow write: if isAdmin() && isValidProfile(request.resource.data);
+    }
+
+    match /test/connection {
+      allow read: if true;
+    }
+    
+    match /users/{userId} {
+      allow read, write: if request.auth.uid == userId;
+    }
+  }
+}
